@@ -1526,11 +1526,26 @@ export class ChromeVisualBrowser {
   #profile;
   constructor(chromePath, {
     env = process.env,
+    platform = process.platform,
     getuid = typeof process.getuid === 'function' ? () => process.getuid() : null,
     spawnImpl = spawn,
     startupTimeoutMs = CHROME_STARTUP_TIMEOUT_MS,
     shutdownTimeoutMs = 1500,
   } = {}) {
+    // Chrome inherits Codex's host sandbox. Chrome's --no-sandbox flag cannot
+    // restore the LaunchServices/WindowServer access macOS registration needs.
+    if (platform === 'darwin' && env.CODEX_SANDBOX === 'seatbelt') {
+      const error = new Error('Chrome cannot start inside the Codex macOS seatbelt sandbox. Run the browser check from an approved command outside that sandbox.');
+      error.code = 'ERR_CHROME_SANDBOX_BLOCKED';
+      error.archifyDiagnostics = [failureDiagnostic({
+        code: 'viewer/chrome-sandbox-blocked',
+        message: error.message,
+        subject: { executable: chromePath },
+        evidence: { platform, sandbox: env.CODEX_SANDBOX },
+        supportedFixes: ['rerun the same required browser-check or visual-check command outside the Codex macOS sandbox with approval'],
+      })];
+      throw error;
+    }
     this.#profile = createOwnedTempDirectory('archify-visual-check-profile-');
     this.profileRoot = this.#profile.path;
     this.shutdownTimeoutMs = shutdownTimeoutMs;

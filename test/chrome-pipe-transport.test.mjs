@@ -87,3 +87,31 @@ test('Chrome close releases inherited process pipes after the main process exits
   assert.equal(child.stdio[3].destroyed, true);
   assert.equal(child.stdio[4].destroyed, true);
 });
+
+test('macOS Codex seatbelt rejects Chrome before spawning, including --no-sandbox opt-in', () => {
+  for (const optOut of [undefined, '1']) {
+    let spawned = false;
+    assert.throws(() => new ChromeVisualBrowser('/fake/chrome', {
+      platform: 'darwin',
+      env: { CODEX_SANDBOX: 'seatbelt', ARCHIFY_CHROME_NO_SANDBOX: optOut },
+      spawnImpl: () => { spawned = true; throw new Error('unexpected Chrome spawn'); },
+    }), (error) => {
+      assert.equal(error.code, 'ERR_CHROME_SANDBOX_BLOCKED');
+      assert.equal(error.archifyDiagnostics[0].code, 'viewer/chrome-sandbox-blocked');
+      assert.deepEqual(error.archifyDiagnostics[0].evidence, { platform: 'darwin', sandbox: 'seatbelt' });
+      return true;
+    });
+    assert.equal(spawned, false);
+  }
+});
+
+test('Chrome launch guard preserves unsandboxed macOS and other platforms', () => {
+  for (const [platform, env] of [['darwin', {}], ['darwin', { CODEX_SANDBOX: 'other' }], ['linux', { CODEX_SANDBOX: 'seatbelt' }]]) {
+    let spawned = false;
+    assert.throws(() => new ChromeVisualBrowser('/fake/chrome', {
+      platform, env,
+      spawnImpl: () => { spawned = true; throw new Error('spawn reached'); },
+    }), /spawn reached/);
+    assert.equal(spawned, true);
+  }
+});

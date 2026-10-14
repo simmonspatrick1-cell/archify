@@ -3228,3 +3228,24 @@ test('browser cleanup failure publishes a failed receipt instead of successful e
   assert.equal(saved.ok, false);
   assert.deepEqual(saved.captures.screenshots, []);
 });
+
+for (const [command, run] of [['browser-check', runBrowserCheck], ['visual-check', runVisualCheck]]) {
+  test(`${command} persists a failed sandbox diagnostic without launching Chrome`, async () => {
+    const input = artifact(`${command}-sandbox-blocked.html`);
+    let spawned = false;
+    const result = await run({
+      artifactPath: input,
+      chromePath: '/fake/chrome',
+      browserFactory: () => new ChromeVisualBrowser('/fake/chrome', {
+        platform: 'darwin', env: { CODEX_SANDBOX: 'seatbelt' },
+        spawnImpl: () => { spawned = true; throw new Error('unexpected Chrome spawn'); },
+      }),
+    });
+    assert.equal(spawned, false);
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.receipt.status, 'fail');
+    assert.equal(result.receipt.ok, false);
+    assert.equal(result.receipt.diagnostics[0].code, 'viewer/chrome-sandbox-blocked');
+    assert.ok(result.receipt.diagnostics[0].supportedFixes.length > 0);
+  });
+}
