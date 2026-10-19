@@ -2405,6 +2405,8 @@ test('visual-check keeps slow Chrome startup inside one bounded gate invocation'
     artifactPath: input,
     chromePath: '/fake/chrome',
     browserFactory: async () => new ChromeVisualBrowser('/fake/chrome', {
+      // This fake-child test exercises timeout handling, not the host sandbox.
+      env: {},
       startupTimeoutMs: 5,
       spawnImpl: () => child,
     }),

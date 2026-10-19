@@ -1577,7 +1577,6 @@ export class ChromeVisualBrowser {
   constructor(chromePath, {
     platform = process.platform,
     env = process.env,
-    platform = process.platform,
     getuid = typeof process.getuid === 'function' ? () => process.getuid() : null,
     spawnImpl = spawn,
     startupTimeoutMs = CHROME_STARTUP_TIMEOUT_MS,
